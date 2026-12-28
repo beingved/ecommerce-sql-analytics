@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.venv/
+# rebuilt by generate_data.py (seeded, so identical every time)
+ecommerce.db

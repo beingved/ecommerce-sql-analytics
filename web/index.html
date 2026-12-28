@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storefront Analytics: 15 business questions answered in SQL</title>
+<meta name="description" content="An interactive SQL analytics dashboard for a simulated Indian online store: revenue, customers, payments and products, each answered with a real SQL query you can read and rerun.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='16' width='6' height='12' rx='1' fill='%230F766E'/%3E%3Crect x='13' y='9' width='6' height='19' rx='1' fill='%230F766E'/%3E%3Crect x='22' y='4' width='6' height='24' rx='1' fill='%230F766E'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#question">Skip to the questions</a>
+
+<header class="top">
+  <div class="top-inner">
+    <p class="brand">Storefront Analytics</p>
+    <nav aria-label="Sections">
+      <a href="#questions">Questions</a>
+      <a href="#playground">Run your own SQL</a>
+      <a href="https://github.com/beingved/ecommerce-sql-analytics" rel="noopener">Code</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <h1>What 4,000 orders say about an online store.</h1>
+    <p class="lede">Fifteen business questions about a simulated Indian e-commerce store, each answered with one SQL
+      query against a seven-table database. Pick a question to see the answer, the chart and the exact query behind it.</p>
+  </section>
+
+  <section class="ledger" id="kpis" aria-label="Headline numbers"></section>
+
+  <section class="workspace" id="questions" aria-label="Business questions">
+    <nav class="qnav" aria-label="Questions">
+      <label class="qselect-label" for="qselect">Question</label>
+      <select id="qselect" class="qselect"></select>
+      <div id="qlist"></div>
+    </nav>
+
+    <article class="question" id="question" tabindex="-1" aria-live="polite">
+      <p class="q-meta"><span id="qnum"></span><span id="qtech"></span></p>
+      <h2 id="qtitle"></h2>
+      <p class="insight" id="qinsight"></p>
+      <div class="chart" id="chart"></div>
+      <div class="tabs" role="tablist" aria-label="View">
+        <button role="tab" id="tab-sql" aria-selected="true" aria-controls="pane-sql">SQL query</button>
+        <button role="tab" id="tab-table" aria-selected="false" aria-controls="pane-table">Result table</button>
+      </div>
+      <div class="pane" id="pane-sql" role="tabpanel" aria-labelledby="tab-sql">
+        <div class="code-head"><button class="ghost" id="copySql" type="button">Copy</button>
+          <button class="ghost" id="editSql" type="button">Open in the playground</button></div>
+        <pre class="code"><code id="qsql"></code></pre>
+      </div>
+      <div class="pane" id="pane-table" role="tabpanel" aria-labelledby="tab-table" hidden>
+        <div class="table-wrap"><table id="qtable"></table></div>
+      </div>
+    </article>
+  </section>
+
+  <section class="playground" id="playground">
+    <h2>Ask your own question</h2>
+    <p class="lede">The database is read-only, so you can't break anything. SELECT queries only, up to 200 rows and
+      2 seconds each.</p>
+    <div class="pg">
+      <div class="pg-editor">
+        <label for="sqlInput" class="sr">SQL query</label>
+        <textarea id="sqlInput" spellcheck="false" rows="9">-- Average order value by city
+SELECT cu.city, COUNT(*) AS orders, ROUND(AVG(os.revenue)) AS avg_order_value
+FROM order_summary os
+JOIN customers cu ON cu.customer_id = os.customer_id
+WHERE os.status IN ('delivered', 'shipped')
+GROUP BY cu.city
+ORDER BY avg_order_value DESC;</textarea>
+        <div class="pg-actions">
+          <button class="primary" id="runSql" type="button">Run query</button>
+          <span class="hint">Ctrl + Enter also runs it</span>
+          <span class="pg-status" id="pgStatus" aria-live="polite"></span>
+        </div>
+        <div class="table-wrap pg-out" id="pgOut"></div>
+      </div>
+      <aside class="schema" aria-label="Database tables">
+        <h3>Tables</h3>
+        <div id="schema"></div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Built by <strong>Vedansh Parashar</strong> with SQLite, FastAPI and hand-written SVG charts.
+    <a href="https://github.com/beingved/ecommerce-sql-analytics" rel="noopener">Source code</a>
+    <a href="https://linkedin.com/in/vedansh-parashar-93a6652a9" rel="noopener">LinkedIn</a></p>
+  <p class="hint">The data is simulated with a seeded Python script, so names and figures are not real customers.</p>
+</footer>
+
+<div class="tip" id="tip" role="status" hidden></div>
+<script src="/app.js" defer></script>
+</body>
+</html>
