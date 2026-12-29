@@ -281,15 +281,37 @@ function renderSchema(schema) {
     <p>${t.columns.map(esc).join(", ")}</p></details>`).join("");
 }
 
+// The playground runs SQLite in the browser (sql.js in a Web Worker), so there's no server to wake up.
+let worker = null, workerLoaded = false, nextId = 0;
+const pending = new Map();
+function startWorker() {
+  worker = new Worker("sql-worker.js");
+  workerLoaded = false;
+  worker.onmessage = ({ data }) => {
+    if (data.ready) { workerLoaded = true; return; } const p = pending.get(data.id); if (p) { pending.delete(data.id); p(data); } };
+}
+function sqlQuery(sql) {
+  if (!worker) startWorker();
+  const id = ++nextId;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      // A runaway query (say, an endless recursive CTE) would block the worker, so replace it.
+      pending.delete(id); worker.terminate(); worker = null;
+      resolve({ error: "That query took longer than 2 seconds and was stopped." });
+    }, workerLoaded ? 2000 : 15000); // a fresh worker first has to load the database
+    pending.set(id, (d) => { clearTimeout(timer); resolve(d); });
+    worker.postMessage({ id, sql });
+  });
+}
+
 async function runQuery() {
   const btn = $("#runSql"), status = $("#pgStatus"), out = $("#pgOut");
   btn.disabled = true;
   status.className = "pg-status";
   status.textContent = "Running…";
   try {
-    const r = await fetch("/api/query", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sql: $("#sqlInput").value }) });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || "That query didn't run.");
+    const d = await sqlQuery($("#sqlInput").value);
+    if (d.error) throw new Error(d.error);
     status.textContent = `${nf.format(d.rows.length)}${d.truncated ? "+" : ""} row${d.rows.length === 1 ? "" : "s"} in ${d.ms} ms${d.truncated ? ". Showing the first 200." : ""}`;
     out.innerHTML = d.columns.length ? `<table class="data">${dataTable(d.columns, d.rows)}</table>` : "";
   } catch (e) {
@@ -302,7 +324,7 @@ async function runQuery() {
 }
 
 async function init() {
-  const r = await fetch("/api/questions");
+  const r = await fetch("data.json");
   state.data = await r.json();
   for (const q of state.data.questions) state.byId[q.id] = q;
   renderKpis(state.byId[1]);
@@ -318,3 +340,4 @@ async function init() {
 }
 
 init();
+startWorker(); // start loading the database in the background

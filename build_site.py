@@ -1,25 +1,23 @@
-"""Web server for the e-commerce SQL analytics dashboard.
+"""Build the static dashboard in docs/ for GitHub Pages.
 
-Every number on the page comes from running analysis.sql against ecommerce.db when the
-server starts. Visitors can also run their own read-only SELECT queries.
+Runs every query in analysis.sql against ecommerce.db and writes the results to docs/data.json,
+then copies the database to docs/ so the in-browser SQL playground (sql.js) can query it.
 
-Run locally:  uvicorn server.main:app --port 7860
+    python generate_data.py   # builds ecommerce.db (seeded, so identical every time)
+    python build_site.py      # writes docs/data.json and docs/ecommerce.db
+    python -m http.server -d docs 8000   # open http://localhost:8000
 """
 from __future__ import annotations
 
+import json
 import re
+import shutil
 import sqlite3
-import time
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
-
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parent
 DB = ROOT / "ecommerce.db"
-WEB = ROOT / "web"
+DOCS = ROOT / "docs"
 
 # How each question is drawn. x = label column, y = value column; unit formats the value.
 CHARTS = {
@@ -162,63 +160,10 @@ def build() -> dict:
     return {"questions": questions, "schema": schema}
 
 
-DATA = build()
-app = FastAPI(title="E-Commerce SQL Analytics", docs_url="/api/docs", redoc_url=None)
-
-
-@app.get("/api/questions")
-def questions():
-    return DATA
-
-
-# ------------------------------------------------------------------ playground
-class Query(BaseModel):
-    sql: str
-
-
-ALLOWED = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
-MAX_ROWS, MAX_SECONDS, MAX_CHARS = 200, 2.0, 5000
-
-
-def _authorizer(action, *_):
-    return sqlite3.SQLITE_OK if action in ALLOWED else sqlite3.SQLITE_DENY
-
-
-@app.post("/api/query")
-def query(q: Query):
-    sql = q.sql.strip().rstrip(";")
-    if not sql:
-        return JSONResponse({"error": "Write a query first."}, 400)
-    if len(sql) > MAX_CHARS:
-        return JSONResponse({"error": "That query is too long. Keep it under 5,000 characters."}, 400)
-    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)  # read-only file, plus an authorizer below
-    con.set_authorizer(_authorizer)
-    deadline = time.monotonic() + MAX_SECONDS
-    con.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 10_000)
-    try:
-        t = time.perf_counter()
-        cur = con.execute(sql)
-        cols = [d[0] for d in cur.description] if cur.description else []
-        rows = cur.fetchmany(MAX_ROWS + 1)
-        took = (time.perf_counter() - t) * 1000
-    except sqlite3.DatabaseError as e:
-        msg = str(e)
-        if "interrupted" in msg:
-            msg = "That query took longer than 2 seconds and was stopped."
-        elif "not authorized" in msg:
-            msg = "Only SELECT queries can run here; the data is read-only."
-        return JSONResponse({"error": msg}, 400)
-    except sqlite3.Warning as e:
-        return JSONResponse({"error": f"{e}. Run one statement at a time."}, 400)
-    finally:
-        con.close()
-    return {"columns": cols, "rows": [list(r) for r in rows[:MAX_ROWS]],
-            "truncated": len(rows) > MAX_ROWS, "ms": round(took, 2)}
-
-
-@app.get("/")
-def index():
-    return FileResponse(WEB / "index.html")
-
-
-app.mount("/", StaticFiles(directory=WEB), name="web")
+if __name__ == "__main__":
+    if not DB.exists():
+        raise SystemExit("ecommerce.db not found: run python generate_data.py first")
+    data = build()
+    (DOCS / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    shutil.copyfile(DB, DOCS / "ecommerce.db")
+    print(f"Wrote docs/data.json ({len(data['questions'])} questions) and docs/ecommerce.db")

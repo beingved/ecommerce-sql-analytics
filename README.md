@@ -2,7 +2,9 @@
 
 An analytics project on a relational database for an Indian online store. It covers 600 customers, 24 products in 5 categories and 4,000 orders placed between January 2024 and December 2025. Fifteen business questions are answered in SQL using joins, CTEs, views and window functions.
 
-**Live dashboard:** coming soon. Until then it runs locally (see below).
+**Live dashboard: [beingved.github.io/ecommerce-sql-analytics](https://beingved.github.io/ecommerce-sql-analytics/)**
+
+[![Dashboard screenshot](assets/dashboard.png)](https://beingved.github.io/ecommerce-sql-analytics/)
 
 Pick any of the 15 questions to see the finding, a chart and the exact SQL behind it, or write your own
 read-only query in the built-in playground.
@@ -10,13 +12,15 @@ read-only query in the built-in playground.
 ## Tech stack
 - **SQLite**: zero setup, and the queries are portable to PostgreSQL/MySQL with minor changes
 - **Python 3** (standard library only): generates the data and runs the queries
-- **FastAPI + hand-built HTML/CSS/JS**: the interactive dashboard, with charts drawn as plain SVG
+- **Hand-built HTML/CSS/JS** dashboard with charts drawn as plain SVG, hosted on GitHub Pages
+- **sql.js** (SQLite compiled to WebAssembly): the playground runs your SQL in the browser, in a Web Worker,
+  on a fresh copy of the database each time, with a 2-second limit. No server, so the demo never sleeps
 
 ## Run the dashboard locally
 ```bash
-pip install -r requirements.txt
-python generate_data.py               # builds ecommerce.db (seeded, so the same every time)
-uvicorn server.main:app --port 7860   # open http://localhost:7860
+python generate_data.py              # builds ecommerce.db (seeded, so the same every time)
+python build_site.py                 # runs analysis.sql, writes docs/data.json and copies the database
+python -m http.server -d docs 8000   # open http://localhost:8000
 ```
 
 ## How to run the queries only
@@ -85,9 +89,10 @@ schema.sql          tables, view, constraints and indexes
 generate_data.py    seeded, reproducible synthetic data (standard library only)
 analysis.sql        the 15 business questions
 run_analysis.py     runs every query and prints the results
-server/main.py      FastAPI app: runs analysis.sql at startup, serves the dashboard and a read-only SQL playground
-web/                hand-built dashboard (HTML, CSS, vanilla JS, hand-written SVG charts)
+build_site.py       runs analysis.sql and writes the dashboard data and database into docs/
+docs/               the static site served by GitHub Pages: HTML, CSS, vanilla JS, SVG charts,
+                    and sql-worker.js, which runs playground queries with sql.js
 ```
 
-The playground opens the database in read-only mode and only authorises SELECT statements, with a 2-second
-time limit and a 200-row cap.
+The playground accepts single SELECT statements only, runs each on a fresh in-memory copy of the
+database, stops anything that takes longer than 2 seconds and shows at most 200 rows.
