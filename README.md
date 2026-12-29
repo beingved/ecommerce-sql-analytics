@@ -1,20 +1,8 @@
----
-title: Storefront Analytics
-emoji: 📊
-colorFrom: green
-colorTo: gray
-sdk: docker
-app_port: 7860
-pinned: false
-license: mit
-short_description: 15 e-commerce business questions answered in SQL
----
-
 # E-Commerce Sales Analytics with SQL
 
 An analytics project on a relational database for an Indian online store. It covers 600 customers, 24 products in 5 categories and 4,000 orders placed between January 2024 and December 2025. Fifteen business questions are answered in SQL using joins, CTEs, views and window functions.
 
-**Live dashboard:** [huggingface.co/spaces/BeingVed/storefront-analytics](https://huggingface.co/spaces/BeingVed/storefront-analytics)
+**Live dashboard:** coming soon. Until then it runs locally (see below).
 
 Pick any of the 15 questions to see the finding, a chart and the exact SQL behind it, or write your own
 read-only query in the built-in playground.
